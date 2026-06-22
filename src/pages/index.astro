@@ -1,0 +1,259 @@
+---
+import { readdirSync } from 'fs';
+import { join } from 'path';
+import { createHash } from 'crypto';
+import { config } from '../config';
+
+const photoFiles = readdirSync(join(process.cwd(), 'public/photos'))
+  .filter(f => /\.(jpg|jpeg|png|webp|gif)$/i.test(f))
+  .sort();
+
+const photos = photoFiles.map(f => `/photos/${encodeURIComponent(f)}`);
+const photoNames = photoFiles.map(f => f.replace(/\.[^.]+$/, ''));
+
+const passwordHash = config.passwordEnabled && config.password
+  ? createHash('sha256').update(config.password).digest('hex')
+  : '';
+---
+
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{config.title} — Studio C Leuze</title>
+    <meta name="robots" content="noindex, nofollow" />
+  </head>
+  <body class="bg-[#222429] text-white min-h-screen">
+
+    <!-- Overlay mot de passe -->
+    {config.passwordEnabled && (
+      <div id="pw-overlay" class="fixed inset-0 bg-[#222429] z-50 flex items-center justify-center px-6">
+        <div class="w-full max-w-sm text-center">
+          <img src="/logo.svg" alt="Studio C Leuze" class="h-14 mx-auto mb-10 opacity-70" />
+          <h1 class="text-2xl font-black uppercase tracking-tight mb-1">{config.title}</h1>
+          {config.subtitle && <p class="text-white/40 text-sm mb-8">{config.subtitle}</p>}
+          {!config.subtitle && <div class="mb-8" />}
+          <input
+            id="pw-input"
+            type="password"
+            placeholder="Mot de passe"
+            autocomplete="current-password"
+            class="w-full px-4 py-3 bg-[#2C3038] border border-white/10 rounded-lg text-white placeholder-white/30 focus:outline-none focus:border-[#45B8F5] transition-colors mb-3"
+          />
+          <button
+            id="pw-submit"
+            class="w-full py-3 bg-[#45B8F5] text-black font-bold uppercase tracking-wider rounded-lg hover:bg-[#2a9fd6] transition-colors"
+          >
+            Accéder à la galerie
+          </button>
+          <p id="pw-error" class="text-red-400 text-sm mt-3 hidden">Mot de passe incorrect.</p>
+        </div>
+      </div>
+    )}
+
+    <!-- Contenu galerie -->
+    <div id="gallery-wrap" class={config.passwordEnabled ? 'invisible' : ''}>
+
+      <!-- En-tête -->
+      <header class="pt-20 pb-12 text-center px-4">
+        <a href="https://www.studiocleuze.be" target="_blank" rel="noopener">
+          <img src="/logo.svg" alt="Studio C Leuze" class="h-10 mx-auto mb-8 opacity-50 hover:opacity-80 transition-opacity" />
+        </a>
+        <h1 class="text-4xl md:text-5xl font-black uppercase tracking-tight mb-3">{config.title}</h1>
+        {config.subtitle && <p class="text-white/50 text-lg">{config.subtitle}</p>}
+        <p class="text-white/25 text-sm mt-4">{photos.length} photo{photos.length !== 1 ? 's' : ''}</p>
+      </header>
+
+      <!-- Grille masonry -->
+      <main class="px-3 pb-24 max-w-screen-2xl mx-auto">
+        {photos.length === 0 ? (
+          <p class="text-center text-white/30 py-20">Aucune photo dans le dossier <code>public/photos/</code></p>
+        ) : (
+          <div class="masonry">
+            {photos.map((src, i) => (
+              <button class="masonry-item" data-index={i} aria-label={photoNames[i]}>
+                <img
+                  src={src}
+                  loading="lazy"
+                  decoding="async"
+                  class="w-full rounded-lg block"
+                  alt={photoNames[i]}
+                />
+                <span class="photo-name">{photoNames[i]}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </main>
+
+      <!-- Pied de page -->
+      <footer class="border-t border-white/5 py-8 text-center text-white/20 text-xs">
+        Galerie réalisée par <a href="https://www.studiocleuze.be" target="_blank" rel="noopener" class="text-[#45B8F5]/50 hover:text-[#45B8F5] transition-colors">Studio C Leuze</a>
+      </footer>
+    </div>
+
+    <!-- Lightbox -->
+    <div
+      id="lightbox"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Visionneuse photo"
+      class="fixed inset-0 bg-black/95 z-50 hidden items-center justify-center"
+    >
+      <button id="lb-close" aria-label="Fermer" class="absolute top-4 right-5 text-white/50 hover:text-white text-4xl leading-none transition-colors">×</button>
+
+      <button id="lb-prev" aria-label="Photo précédente" class="absolute left-3 top-1/2 -translate-y-1/2 text-white/50 hover:text-white text-5xl leading-none transition-colors px-2">‹</button>
+
+      <button id="lb-next" aria-label="Photo suivante" class="absolute right-3 top-1/2 -translate-y-1/2 text-white/50 hover:text-white text-5xl leading-none transition-colors px-2">›</button>
+
+      <img id="lb-img" src="" alt="" class="max-h-[90vh] max-w-[90vw] object-contain rounded select-none" />
+
+      <p id="lb-name" class="absolute bottom-20 left-1/2 -translate-x-1/2 bg-black/75 rounded px-4 py-1.5 text-white/90 text-sm whitespace-nowrap pointer-events-none"></p>
+      <p id="lb-counter" class="absolute bottom-4 left-1/2 -translate-x-1/2 text-white/30 text-xs tabular-nums pointer-events-none"></p>
+    </div>
+
+  </body>
+</html>
+
+<style>
+  @import "tailwindcss";
+
+  .masonry {
+    columns: 4 220px;
+    column-gap: 10px;
+  }
+
+  .masonry-item {
+    display: block;
+    width: 100%;
+    break-inside: avoid;
+    margin-bottom: 10px;
+    cursor: zoom-in;
+    border: 0;
+    padding: 0;
+    background: none;
+  }
+
+  .masonry-item img {
+    transition: opacity 0.2s;
+  }
+
+  .masonry-item:hover img {
+    opacity: 0.85;
+  }
+
+  .photo-name {
+    display: block;
+    width: 100%;
+    padding: 6px 4px 2px;
+    font-size: 0.7rem;
+    color: rgba(255,255,255,0.35);
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  @media (max-width: 480px) {
+    .masonry { columns: 2; column-gap: 6px; }
+    .masonry-item { margin-bottom: 6px; }
+  }
+</style>
+
+<script define:vars={{ photos, photoNames, passwordHash, passwordEnabled: config.passwordEnabled }}>
+  /* ── Mot de passe ── */
+  if (passwordEnabled) {
+    const wrap = document.getElementById('gallery-wrap');
+    const overlay = document.getElementById('pw-overlay');
+    const input = document.getElementById('pw-input');
+    const error = document.getElementById('pw-error');
+
+    async function sha256(str) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function unlock() {
+      overlay.remove();
+      wrap.classList.remove('invisible');
+    }
+
+    if (sessionStorage.getItem('gallery-unlocked') === passwordHash) {
+      unlock();
+    }
+
+    async function tryPassword() {
+      const hash = await sha256(input.value);
+      if (hash === passwordHash) {
+        sessionStorage.setItem('gallery-unlocked', hash);
+        unlock();
+      } else {
+        error.classList.remove('hidden');
+        input.classList.add('border-red-500/60');
+        input.select();
+      }
+    }
+
+    document.getElementById('pw-submit').addEventListener('click', tryPassword);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') tryPassword(); });
+    input.addEventListener('input', () => {
+      error.classList.add('hidden');
+      input.classList.remove('border-red-500/60');
+    });
+  }
+
+  /* ── Lightbox ── */
+  const lightbox = document.getElementById('lightbox');
+  const lbImg     = document.getElementById('lb-img');
+  const lbName    = document.getElementById('lb-name');
+  const lbCounter = document.getElementById('lb-counter');
+  let current = 0;
+
+  function lbShow(index) {
+    current = (index + photos.length) % photos.length;
+    lbImg.src = photos[current];
+    lbName.textContent = photoNames[current];
+    lbCounter.textContent = `${current + 1} / ${photos.length}`;
+  }
+
+  function lbOpen(index) {
+    lbShow(index);
+    lightbox.classList.remove('hidden');
+    lightbox.classList.add('flex');
+    document.body.style.overflow = 'hidden';
+    document.getElementById('lb-close').focus();
+  }
+
+  function lbClose() {
+    lightbox.classList.add('hidden');
+    lightbox.classList.remove('flex');
+    document.body.style.overflow = '';
+    lbImg.src = '';
+  }
+
+  document.querySelectorAll('.masonry-item').forEach(btn => {
+    btn.addEventListener('click', () => lbOpen(+btn.dataset.index));
+  });
+
+  document.getElementById('lb-close').addEventListener('click', lbClose);
+  document.getElementById('lb-prev').addEventListener('click', () => lbShow(current - 1));
+  document.getElementById('lb-next').addEventListener('click', () => lbShow(current + 1));
+
+  lightbox.addEventListener('click', e => { if (e.target === lightbox) lbClose(); });
+
+  document.addEventListener('keydown', e => {
+    if (lightbox.classList.contains('hidden')) return;
+    if (e.key === 'Escape')      lbClose();
+    if (e.key === 'ArrowLeft')   lbShow(current - 1);
+    if (e.key === 'ArrowRight')  lbShow(current + 1);
+  });
+
+  /* swipe mobile */
+  let tx = 0;
+  lightbox.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+  lightbox.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 50) lbShow(current + (dx < 0 ? 1 : -1));
+  });
+</script>
