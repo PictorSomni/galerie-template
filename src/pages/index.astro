@@ -8,7 +8,7 @@ const photoFiles = readdirSync(join(process.cwd(), 'public/photos'))
   .filter(f => /\.(jpg|jpeg|png|webp|gif)$/i.test(f))
   .sort();
 
-const photos = photoFiles.map(f => `/photos/${encodeURIComponent(f)}`);
+const photos = photoFiles.map(f => `./photos/${encodeURIComponent(f)}`);
 const photoNames = photoFiles.map(f => f.replace(/\.[^.]+$/, ''));
 
 const passwordHash = config.passwordEnabled && config.password
