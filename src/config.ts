@@ -6,7 +6,7 @@ export const config = {
   subtitle: '22 juin 2026',
 
   // Mettre à true pour activer la protection par mot de passe
-  passwordEnabled: true,
+  passwordEnabled: false,
 
   // Mot de passe (ignoré si passwordEnabled est false)
   password: 'motdepasse',
